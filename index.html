@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ViRit Booking Widget Demo — live backend, fake data</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f3f4f6;color:#111827}
+main{max-width:920px;margin:0 auto;padding:24px 16px 48px}
+.host{background:#fff;border:1px solid #d1d5db;border-radius:16px;padding:24px}
+.widget{max-width:430px;margin:18px auto;background:#111827;color:#e5e7eb;border:2px solid #2563eb;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.widget h2{margin:0 0 4px}.sub{color:#6b7280}.widget .sub{color:#9ca3af}
+.card{background:#1f2937;border:1px solid #374151;border-radius:12px;padding:14px;margin:12px 0;color:#e5e7eb}
+button{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px;margin:4px 4px 4px 0}
+button:disabled{opacity:.5}pre{background:#030712;color:#e5e7eb;border-radius:8px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap}
+code{background:#e5e7eb;border-radius:6px;padding:2px 6px}.err{color:#fca5a5}.ok{color:#86efac}a{color:#2563eb}.widget a{color:#93c5fd}
+</style></head><body><main>
+<div class="host">
+<p class="sub">Demo host page — imagine this is a small barbershop's own website. The dark card below is the
+<b>embeddable booking widget</b>; everything inside it runs live on one ViRit stack.</p>
+<h1>Fake Barber Co. — book online</h1>
+<p>Walk-ins welcome, or book ahead:</p>
+<div class="widget">
+<h2>Book an appointment</h2>
+<p class="sub">Haircut Deluxe · $80.00 · $25 deposit · 60 min. Fake data only — no real booking, no real charge.
+How to read this: run the steps in order. Green = worked. Red "must refuse" steps are supposed to fail —
+that is the widget protecting the slot. Deposit $25 + balance $55 = $80 price.</p>
+<div id="steps"></div>
+<button id="runAll">Run the full journey</button><button id="reset">New demo data</button>
+<p class="sub" id="codes"></p>
+</div>
+<p class="sub">Embed snippet a business would paste into their site:</p>
+<pre>&lt;script src="https://example.invalid/virit-booking-widget.js"
+  data-stack="widget-booking" data-service="haircut-deluxe"&gt;&lt;/script&gt;</pre>
+<p class="sub">Backend: ViRit stack widget-booking, 15 components, 8 tables, 9 guarded flows.
+Findings: <a href="https://github.com/jumbledconceptsllc/virit-widget-booking/blob/main/findings.md" target="_blank" rel="noopener">full findings report</a>.
+Prepared Dec 25, 2026 — not yet shared with Tony.</p>
+</div>
+</main><script>
+const STACK="stk_wfb5dnfxmsti", KEY="vk_client_4M77e4YmyyOhi1nSxm6fz3vIzttcs-gW";
+const tag="bk"+Math.random().toString(36).slice(2,7), priv="priv"+tag;
+const SVC="SVC-"+tag,PROV="PROV-"+tag,SL1="SLOT1-"+tag,SL2="SLOT2-"+tag,SL3="SLOT3-"+tag;
+const CU1="CUST1-"+tag,CU2="CUST2-"+tag;
+document.getElementById("codes").textContent="Service "+SVC+" · slots 10:00/11:00/12:00 Mar 15, 2027 (capacity 1 each) · customers "+CU1+", "+CU2;
+const STEPS=[
+ ["1. Business sets up service + provider + 3 slots","bkSetupDemo",{actor:"BIZ-1",bizCode:"BIZ-"+tag,serviceCode:SVC,serviceName:"Haircut Deluxe "+tag,priceCents:8000,depositCents:2500,durationMin:60,providerCode:PROV,providerName:"Fake Barber "+tag,slot1Code:SL1,slot2Code:SL2,slot3Code:SL3,startsOn:"2027-03-15",startsAt1:"2027-03-15T10:00",startsAt2:"2027-03-15T11:00",startsAt3:"2027-03-15T12:00",capacity:1}],
+ ["2. Customer 1 registers","bkRegisterCustomer",{customerCode:CU1,name:"Fake Ana "+tag,email:priv+"1@example.invalid",phone:"555-0100",privateNote:priv+" note"}],
+ ["3. Customer 2 registers","bkRegisterCustomer",{customerCode:CU2,name:"Fake Ben "+tag,email:priv+"2@example.invalid",phone:"555-0101",privateNote:priv+" note2"}],
+ ["4. Widget lists open slots","bkListAvailability",{serviceCode:SVC}],
+ ["5. Customer 1 books 10:00 ($25 deposit, .ics + QR)","bkBook",{actor:CU1,bookingCode:"BK1-"+tag,slotCode:SL1,depositCents:2500,balanceCents:5500,newBookedCount:1,ledgerCode:"DEP1-"+tag,startParts:[2027,3,15,10,0]}],
+ ["6. Customer 2 tries same 10:00 slot (must refuse: full)","bkBook",{actor:CU2,bookingCode:"BK1B-"+tag,slotCode:SL1,depositCents:2500,balanceCents:5500,newBookedCount:1,ledgerCode:"DEP1B-"+tag,startParts:[2027,3,15,10,0]}],
+ ["7. Public verify booking (status only, no private data)","bkVerifyBooking",{bookingCode:"BK1-"+tag}],
+ ["8. Customer 1 pays $55 balance","bkPayBalance",{actor:CU1,bookingCode:"BK1-"+tag,ledgerCode:"BAL1-"+tag,amountCents:5500,newPaidCents:8000}],
+ ["9. Customer 2 books 11:00","bkBook",{actor:CU2,bookingCode:"BK2-"+tag,slotCode:SL2,depositCents:2500,balanceCents:5500,newBookedCount:1,ledgerCode:"DEP2-"+tag,startParts:[2027,3,15,11,0]}],
+ ["10. Customer 1 tries to cancel customer 2's booking (must refuse)","bkCancel",{actor:CU1,bookingCode:"BK2-"+tag,ledgerCode:"REFX-"+tag,refundCents:-2500,newBookedCount:0}],
+ ["11. Customer 2 reschedules 11:00 → 12:00","bkReschedule",{actor:CU2,bookingCode:"BK2-"+tag,newSlotCode:SL3,oldNewCount:0,newNewCount:1,startParts:[2027,3,15,12,0]}],
+ ["12. Customer 2 cancels (deposit refunded, slot freed)","bkCancel",{actor:CU2,bookingCode:"BK2-"+tag,ledgerCode:"REF2-"+tag,refundCents:-2500,newBookedCount:0}],
+ ["13. Search services (public)","bkSearchServices",{query:"Haircut Deluxe"}],
+];
+const stepsEl=document.getElementById("steps");
+STEPS.forEach(([label],i)=>{
+ const c=document.createElement("div");c.className="card";
+ c.innerHTML="<strong>"+label+"</strong> <button>Run</button><pre id='out"+i+"'>not run yet</pre>";
+ c.querySelector("button").onclick=()=>runStep(i);stepsEl.appendChild(c);
+});
+async function runStep(i){
+ const [label,flow,input]=STEPS[i],out=document.getElementById("out"+i),t0=performance.now();
+ out.textContent="running…";
+ try{
+  const r=await fetch("https://virit.wesolvdit.com/api/x/stack.runFlow",{method:"POST",
+   headers:{"Authorization":"Bearer "+KEY,"Content-Type":"application/json"},
+   body:JSON.stringify({stackId:STACK,flow,input})});
+  const ms=Math.round(performance.now()-t0),body=await r.json();
+  const res=body.result&&body.result.result?body.result.result:(body.error||body);
+  out.innerHTML="<span class='"+(r.ok?"ok":"err")+"'>"+flow+" · HTTP "+r.status+" · "+ms+" ms</span>\n"+
+   JSON.stringify(res,null,1).slice(0,1800);
+ }catch(e){out.innerHTML="<span class='err'>Couldn't reach ViRit: "+e.message+"</span>";}
+}
+document.getElementById("runAll").onclick=async()=>{for(let i=0;i<STEPS.length;i++)await runStep(i);};
+document.getElementById("reset").onclick=()=>location.reload();
+</script></body></html>
